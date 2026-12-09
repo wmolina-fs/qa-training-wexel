@@ -1,0 +1,3885 @@
+{
+  "info": {
+    "name": "Day 4 - CoverNest API Testing",
+    "description": "Run all folders in order against a freshly started local sandbox. Set trainingPassword at runtime using the fictional sandbox credential. Health Check resets run variables. The sandbox README defines expected behavior and price table v7. See postman/README.md for setup, execution and evidence handling.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const target = pm.variables.get('baseUrl') || '';",
+          "if (!/^http:\\/\\/localhost(?::[0-9]{1,5})?$/.test(target)) {",
+          "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (baseUrl must be HTTP localhost)');",
+          "    pm.execution.skipRequest();",
+          "}",
+          "if (pm.info.requestName !== \"Verify CoverNest health and start with fresh run variables\" && !pm.collectionVariables.get('healthReady')) {",
+          "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (health check did not pass)');",
+          "    pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4030",
+      "type": "string"
+    },
+    {
+      "key": "trainingPassword",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "Verify CoverNest health and start with fresh run variables",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const key of [\"tokenAna\",\"tokenBen\",\"tokenCara\",\"tokenDev\",\"tokenDan\",\"healthReady\",\"quoteA1\",\"quoteCara\",\"quoteCancel\",\"quoteMissingKey\",\"quoteMonthly\",\"expiredFixtureReady\",\"policiesBefore\",\"policiesAfter\",\"convertedPolicy\",\"cancelPolicy\",\"customerDenyKey\",\"csrDenyKey\",\"agencyDenyKey\",\"expiredKey\",\"convertKey\",\"differentKey\",\"cancelKey\"]) pm.collectionVariables.unset(key);",
+                  "for (const key of [\"customerDenyKey\",\"csrDenyKey\",\"agencyDenyKey\",\"expiredKey\",\"convertKey\",\"differentKey\",\"cancelKey\"]) {",
+                  "    pm.collectionVariables.set(key, pm.variables.replaceIn('{{$guid}}'));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const health = pm.response.json();",
+                  "    pm.test('Health is OK and the API version is 1.0.0', () => {",
+                  "        pm.expect(health).to.include({ ok: true, version: '1.0.0' });",
+                  "    });",
+                  "    if (health.ok === true && health.version === '1.0.0') pm.collectionVariables.set('healthReady', true);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Log in as ana.agent (agent)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"trainingPassword\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const login = pm.response.json();",
+                  "    pm.test('Login includes a token, the agent role and a display name', () => {",
+                  "        pm.expect(login).to.have.property('token').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(login).to.have.property('role', 'agent');",
+                  "        pm.expect(login).to.have.property('displayName').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof login.token === 'string' && login.token && login.role === 'agent' &&",
+                  "        typeof login.displayName === 'string' && login.displayName) {",
+                  "        pm.collectionVariables.set('tokenAna', login.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"ana.agent\",\n  \"password\": \"{{trainingPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in as ben.agent (agent)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"trainingPassword\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const login = pm.response.json();",
+                  "    pm.test('Login includes a token, the agent role and a display name', () => {",
+                  "        pm.expect(login).to.have.property('token').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(login).to.have.property('role', 'agent');",
+                  "        pm.expect(login).to.have.property('displayName').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof login.token === 'string' && login.token && login.role === 'agent' &&",
+                  "        typeof login.displayName === 'string' && login.displayName) {",
+                  "        pm.collectionVariables.set('tokenBen', login.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"ben.agent\",\n  \"password\": \"{{trainingPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in as cara.customer (customer)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"trainingPassword\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const login = pm.response.json();",
+                  "    pm.test('Login includes a token, the customer role and a display name', () => {",
+                  "        pm.expect(login).to.have.property('token').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(login).to.have.property('role', 'customer');",
+                  "        pm.expect(login).to.have.property('displayName').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof login.token === 'string' && login.token && login.role === 'customer' &&",
+                  "        typeof login.displayName === 'string' && login.displayName) {",
+                  "        pm.collectionVariables.set('tokenCara', login.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"cara.customer\",\n  \"password\": \"{{trainingPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in as dev.customer (customer)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"trainingPassword\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const login = pm.response.json();",
+                  "    pm.test('Login includes a token, the customer role and a display name', () => {",
+                  "        pm.expect(login).to.have.property('token').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(login).to.have.property('role', 'customer');",
+                  "        pm.expect(login).to.have.property('displayName').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof login.token === 'string' && login.token && login.role === 'customer' &&",
+                  "        typeof login.displayName === 'string' && login.displayName) {",
+                  "        pm.collectionVariables.set('tokenDev', login.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"dev.customer\",\n  \"password\": \"{{trainingPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Log in as dan.csr (csr)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"trainingPassword\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const login = pm.response.json();",
+                  "    pm.test('Login includes a token, the csr role and a display name', () => {",
+                  "        pm.expect(login).to.have.property('token').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(login).to.have.property('role', 'csr');",
+                  "        pm.expect(login).to.have.property('displayName').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof login.token === 'string' && login.token && login.role === 'csr' &&",
+                  "        typeof login.displayName === 'string' && login.displayName) {",
+                  "        pm.collectionVariables.set('tokenDan', login.token);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"dan.csr\",\n  \"password\": \"{{trainingPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject a login with an incorrect password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"ana.agent\",\n  \"password\": \"__invalid_training_password__\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject a policy read with no token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/policies/CN-500100"
+          }
+        },
+        {
+          "name": "Reject a policy read with an invalid token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "if (pm.response.code === 401) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "invalid-day04-test-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500100"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Quote Creation and Pricing",
+      "item": [
+        {
+          "name": "A1 agent creates a T2 quote and verifies defaults, v7 pricing and schema",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const quote = pm.response.json();",
+                  "",
+                  "    pm.test('Created quote has an ID for the follow-up requests', () => {",
+                  "        pm.expect(quote).to.have.property('id').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof quote.id === 'string' && quote.id) pm.collectionVariables.set('quoteA1', quote.id);",
+                  "",
+                  "    if (typeof quote.monthlyPremium === 'number') pm.collectionVariables.set('quoteMonthly', quote.monthlyPremium);",
+                  "",
+                  "    pm.test('Quote echoes the rated inputs and documented defaults', () => {",
+                  "        pm.expect(quote).to.include({\"roommates\":0,\"petsOnPremises\":false,\"zip\":\"60614\",\"coverageLimit\":20000,\"deductible\":1000});",
+                  "    });",
+                  "    pm.test('Quote is Open and uses rate table v7', () => {",
+                  "        pm.expect(quote).to.include({ status: 'Open', rateTableVersion: 'v7' });",
+                  "    });",
+                  "    pm.test('Annual premium equals the independently calculated 180.00', () => {",
+                  "        pm.expect(quote).to.have.property('annualPremium', 180);",
+                  "    });",
+                  "    pm.test('Monthly premium equals the independently calculated 15.00', () => {",
+                  "        pm.expect(quote).to.have.property('monthlyPremium', 15);",
+                  "    });",
+                  "",
+                  "    pm.test('201 quote matches the documented JSON schema', () => {",
+                  "        const properties = {",
+                  "            id: { type: 'string' },",
+                  "            zip: { type: 'string' },",
+                  "            coverageLimit: { type: 'integer' },",
+                  "            deductible: { type: 'integer', enum: [500, 1000, 2500] },",
+                  "            roommates: { type: 'integer' },",
+                  "            petsOnPremises: { type: 'boolean' },",
+                  "            annualPremium: { type: 'number' },",
+                  "            monthlyPremium: { type: 'number' },",
+                  "            rateTableVersion: { type: 'string', enum: ['v7'] },",
+                  "            channel: { type: 'string' },",
+                  "            status: { type: 'string', enum: ['Open'] },",
+                  "            createdAt: { type: 'string' }",
+                  "        };",
+                  "        pm.response.to.have.jsonSchema({ type: 'object', properties, required: Object.keys(properties) });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000,\n  \"customerId\": \"C100\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "T2 v7: 20000 × 0.0100 × 0.90 = 180.00 annually, or 15.00 monthly."
+          }
+        },
+        {
+          "name": "A1 agent retrieves the quote created in this run",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"quoteA1\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Persisted quote retains the ID, inputs, defaults and price', () => {",
+                  "        pm.expect(pm.response.json()).to.include({",
+                  "            id: pm.collectionVariables.get('quoteA1'), zip: '60614', coverageLimit: 20000,",
+                  "            deductible: 1000, roommates: 0, petsOnPremises: false,",
+                  "            annualPremium: 180, monthlyPremium: 15, rateTableVersion: 'v7', status: 'Open'",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteA1}}"
+          }
+        },
+        {
+          "name": "A1 customer receives the same T2 price as the agent",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenCara\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const quote = pm.response.json();",
+                  "",
+                  "    pm.test('Created quote has an ID for the follow-up requests', () => {",
+                  "        pm.expect(quote).to.have.property('id').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof quote.id === 'string' && quote.id) pm.collectionVariables.set('quoteCara', quote.id);",
+                  "",
+                  "    pm.test('Quote echoes the rated inputs and documented defaults', () => {",
+                  "        pm.expect(quote).to.include({\"roommates\":0,\"petsOnPremises\":false,\"zip\":\"60614\",\"coverageLimit\":20000,\"deductible\":1000});",
+                  "    });",
+                  "    pm.test('Quote is Open and uses rate table v7', () => {",
+                  "        pm.expect(quote).to.include({ status: 'Open', rateTableVersion: 'v7' });",
+                  "    });",
+                  "    pm.test('Annual premium equals the independently calculated 180.00', () => {",
+                  "        pm.expect(quote).to.have.property('annualPremium', 180);",
+                  "    });",
+                  "    pm.test('Monthly premium equals the independently calculated 15.00', () => {",
+                  "        pm.expect(quote).to.have.property('monthlyPremium', 15);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCara}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000,\n  \"customerId\": \"C101\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The customer-supplied customerId is ignored. The isolation folder verifies ownership by reading the quote as both customers."
+          }
+        },
+        {
+          "name": "Accept minimum coverage and zero roommates and round a half-cent up",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const quote = pm.response.json();",
+                  "",
+                  "    pm.test('Created quote has an ID for the follow-up requests', () => {",
+                  "        pm.expect(quote).to.have.property('id').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof quote.id === 'string' && quote.id) pm.collectionVariables.set('quoteMissingKey', quote.id);",
+                  "",
+                  "    pm.test('Quote echoes the rated inputs and documented defaults', () => {",
+                  "        pm.expect(quote).to.include({\"roommates\":0,\"petsOnPremises\":false,\"zip\":\"94107\",\"coverageLimit\":10000,\"deductible\":1000});",
+                  "    });",
+                  "    pm.test('Quote is Open and uses rate table v7', () => {",
+                  "        pm.expect(quote).to.include({ status: 'Open', rateTableVersion: 'v7' });",
+                  "    });",
+                  "    pm.test('Annual premium equals the independently calculated 112.50', () => {",
+                  "        pm.expect(quote).to.have.property('annualPremium', 112.5);",
+                  "    });",
+                  "    pm.test('Monthly premium equals the independently calculated 9.38', () => {",
+                  "        pm.expect(quote).to.have.property('monthlyPremium', 9.38);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"94107\",\n  \"coverageLimit\": 10000,\n  \"deductible\": 1000,\n  \"roommates\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "T1 v7: 10000 × 0.0125 × 0.90 = 112.50. 112.50 ÷ 12 = 9.375, which rounds half-up to 9.38."
+          }
+        },
+        {
+          "name": "Accept maximum coverage and three roommates with pets and a 2500 deductible",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenBen\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const quote = pm.response.json();",
+                  "",
+                  "    pm.test('Quote echoes the rated inputs and documented defaults', () => {",
+                  "        pm.expect(quote).to.include({\"roommates\":3,\"petsOnPremises\":true,\"zip\":\"30301\",\"coverageLimit\":100000,\"deductible\":2500});",
+                  "    });",
+                  "    pm.test('Quote is Open and uses rate table v7', () => {",
+                  "        pm.expect(quote).to.include({ status: 'Open', rateTableVersion: 'v7' });",
+                  "    });",
+                  "    pm.test('Annual premium equals the independently calculated 828.00', () => {",
+                  "        pm.expect(quote).to.have.property('annualPremium', 828);",
+                  "    });",
+                  "    pm.test('Monthly premium equals the independently calculated 69.00', () => {",
+                  "        pm.expect(quote).to.have.property('monthlyPremium', 69);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenBen}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"30301\",\n  \"coverageLimit\": 100000,\n  \"deductible\": 2500,\n  \"roommates\": 3,\n  \"petsOnPremises\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "T3 v7: 100000 × 0.0090 × 0.80 + 3 × 24 + 36 = 828.00, or 69.00 monthly."
+          }
+        },
+        {
+          "name": "Accept the coverage step below the maximum with three roommates and pets",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenBen\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const quote = pm.response.json();",
+                  "",
+                  "    pm.test('Quote echoes the rated inputs and documented defaults', () => {",
+                  "        pm.expect(quote).to.include({\"roommates\":3,\"petsOnPremises\":true,\"zip\":\"30301\",\"coverageLimit\":99000,\"deductible\":2500});",
+                  "    });",
+                  "    pm.test('Quote is Open and uses rate table v7', () => {",
+                  "        pm.expect(quote).to.include({ status: 'Open', rateTableVersion: 'v7' });",
+                  "    });",
+                  "    pm.test('Annual premium equals the independently calculated 820.80', () => {",
+                  "        pm.expect(quote).to.have.property('annualPremium', 820.8);",
+                  "    });",
+                  "    pm.test('Monthly premium equals the independently calculated 68.40', () => {",
+                  "        pm.expect(quote).to.have.property('monthlyPremium', 68.4);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenBen}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"30301\",\n  \"coverageLimit\": 99000,\n  \"deductible\": 2500,\n  \"roommates\": 3,\n  \"petsOnPremises\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Only coverage differs from the maximum case. T3 v7: 99000 × 0.0090 × 0.80 + 72 + 36 = 820.80, or 68.40 monthly."
+          }
+        },
+        {
+          "name": "Accept an in-step coverage amount and a 500 deductible for the cancellation fixture",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const quote = pm.response.json();",
+                  "",
+                  "    pm.test('Created quote has an ID for the follow-up requests', () => {",
+                  "        pm.expect(quote).to.have.property('id').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "    if (typeof quote.id === 'string' && quote.id) pm.collectionVariables.set('quoteCancel', quote.id);",
+                  "",
+                  "    pm.test('Quote echoes the rated inputs and documented defaults', () => {",
+                  "        pm.expect(quote).to.include({\"roommates\":0,\"petsOnPremises\":false,\"zip\":\"94107\",\"coverageLimit\":11000,\"deductible\":500});",
+                  "    });",
+                  "    pm.test('Quote is Open and uses rate table v7', () => {",
+                  "        pm.expect(quote).to.include({ status: 'Open', rateTableVersion: 'v7' });",
+                  "    });",
+                  "    pm.test('Annual premium equals the independently calculated 137.50', () => {",
+                  "        pm.expect(quote).to.have.property('annualPremium', 137.5);",
+                  "    });",
+                  "    pm.test('Monthly premium equals the independently calculated 11.46', () => {",
+                  "        pm.expect(quote).to.have.property('monthlyPremium', 11.46);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"94107\",\n  \"coverageLimit\": 11000,\n  \"deductible\": 500,\n  \"customerId\": \"C100\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "T1 v7: 11000 × 0.0125 = 137.50. This quote is reserved for a separate conversion and cancellation."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Input Validation",
+      "item": [
+        {
+          "name": "Reject missing zip",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies zip', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'zip');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject missing coverageLimit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies coverageLimit', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'coverageLimit');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject missing deductible",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies deductible', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'deductible');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject numeric ZIP",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies zip', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'zip');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": 60614,\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject ZIP shorter than five digits",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies zip', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'zip');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"6061\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject ZIP with a non-digit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies zip', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'zip');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60a14\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject string coverage limit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies coverageLimit', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'coverageLimit');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": \"20000\",\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject coverage below 10000",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies coverageLimit', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'coverageLimit');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 9000,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject coverage above 100000",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies coverageLimit', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'coverageLimit');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 101000,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject coverage outside 1000 increments",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies coverageLimit', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'coverageLimit');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 10500,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject fractional coverage limit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies coverageLimit', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'coverageLimit');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000.5,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject string deductible",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies deductible', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'deductible');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": \"1000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject unsupported deductible",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies deductible', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'deductible');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 750\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject string roommate count",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies roommates', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'roommates');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000,\n  \"roommates\": \"2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject negative roommate count",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies roommates', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'roommates');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000,\n  \"roommates\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject more than three roommates",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies roommates', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'roommates');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000,\n  \"roommates\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject fractional roommate count",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies roommates', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'roommates');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000,\n  \"roommates\": 1.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reject non-Boolean pet flag",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error identifies petsOnPremises', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('field', 'petsOnPremises');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000,\n  \"petsOnPremises\": \"false\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Role-Based Access",
+      "item": [
+        {
+          "name": "CSR cannot create a quote",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenDan\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenDan}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zip\": \"60614\",\n  \"coverageLimit\": 20000,\n  \"deductible\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Customer cannot convert their own quote",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenCara\",\"quoteCara\",\"customerDenyKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{customerDenyKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCara}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteCara}}/convert"
+          }
+        },
+        {
+          "name": "CSR cannot convert the seeded A2 agent quote",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenDan\",\"csrDenyKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{csrDenyKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenDan}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/Q-1002/convert"
+          }
+        },
+        {
+          "name": "Customer cannot cancel their own active policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenCara\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCara}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500100",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "CSR cannot cancel an active policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenDan\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "if (pm.response.code === 403) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenDan}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500101",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Agency and Customer Isolation",
+      "item": [
+        {
+          "name": "A2 agent can read an A2 policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenBen\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Read returns the requested policy', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('policyNumber', 'CN-500101');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenBen}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500101"
+          }
+        },
+        {
+          "name": "A1 customer can read their own policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenCara\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Read returns the requested policy', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('policyNumber', 'CN-500100');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCara}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500100"
+          }
+        },
+        {
+          "name": "A2 customer can read their own policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenDev\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Read returns the requested policy', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('policyNumber', 'CN-500101');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenDev}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500101"
+          }
+        },
+        {
+          "name": "CSR can read an A1 policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenDan\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Read returns the requested policy', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('policyNumber', 'CN-500100');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenDan}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500100"
+          }
+        },
+        {
+          "name": "CSR can read an A2 policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenDan\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Read returns the requested policy', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('policyNumber', 'CN-500101');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenDan}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500101"
+          }
+        },
+        {
+          "name": "A1 customer can read their quote even with an alternate customerId in the create body",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenCara\",\"quoteCara\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('Read returns the customer quote created in this run', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('id', pm.collectionVariables.get('quoteCara'));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCara}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteCara}}"
+          }
+        },
+        {
+          "name": "A2 customer cannot read the quote created by the A1 customer",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenDev\",\"quoteCara\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "if (pm.response.code === 404) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenDev}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteCara}}"
+          }
+        },
+        {
+          "name": "A2 agent cannot read the A1 agent quote",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenBen\",\"quoteA1\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "if (pm.response.code === 404) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenBen}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteA1}}"
+          }
+        },
+        {
+          "name": "A1 agent cannot read an A2 policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "if (pm.response.code === 404) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500101"
+          }
+        },
+        {
+          "name": "A1 customer cannot read the A2 customer policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenCara\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "if (pm.response.code === 404) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCara}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500101"
+          }
+        },
+        {
+          "name": "A2 agent cannot convert the seeded A1 agent quote",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenBen\",\"agencyDenyKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                  "if (pm.response.code === 404) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{agencyDenyKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenBen}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/Q-1001/convert"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Quote Conversion",
+      "item": [
+        {
+          "name": "Reject conversion when the idempotency key is missing",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"quoteMissingKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "if (pm.response.code === 400) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteMissingKey}}/convert"
+          }
+        },
+        {
+          "name": "Verify the seeded expired quote is Open and older than 30 days",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const quote = pm.response.json();",
+                  "    const expired = Date.now() - Date.parse(quote.createdAt) > 30 * 24 * 60 * 60 * 1000;",
+                  "    pm.test('Fixture is Q-1003, is Open and is older than 30 days', () => {",
+                  "        pm.expect(quote).to.include({ id: 'Q-1003', status: 'Open' });",
+                  "        pm.expect(expired).to.be.true;",
+                  "    });",
+                  "    if (quote.id === 'Q-1003' && quote.status === 'Open' && expired) {",
+                  "        pm.collectionVariables.set('expiredFixtureReady', true);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/Q-1003"
+          }
+        },
+        {
+          "name": "Reject conversion of the verified expired quote",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"expiredFixtureReady\",\"expiredKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "if (pm.response.code === 409) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "",
+                  "    pm.test('Error message is Quote expired', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error', 'Quote expired');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{expiredKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/Q-1003/convert"
+          }
+        },
+        {
+          "name": "Record the policy list before conversion",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const payload = pm.response.json();",
+                  "    // Read either the observed policies envelope or a top-level array. Assert membership independently.",
+                  "    const records = Array.isArray(payload) ? payload : payload?.policies;",
+                  "    const numbers = Array.isArray(records) ? records.map(policy => policy?.policyNumber).sort() : undefined;",
+                  "    pm.test('Policy list exposes policy numbers', () => {",
+                  "        pm.expect(numbers).to.be.an('array');",
+                  "        pm.expect(numbers.every(number => typeof number === 'string' && number.length > 0)).to.be.true;",
+                  "    });",
+                  "",
+                  "            if (numbers) pm.collectionVariables.set('policiesBefore', JSON.stringify(numbers));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies"
+          }
+        },
+        {
+          "name": "A1 agent converts the fresh quote with a new idempotency key",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"quoteA1\",\"convertKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const policy = pm.response.json();",
+                  "    pm.test('Conversion returns an active policy with its number and effective date', () => {",
+                  "        pm.expect(policy).to.have.property('policyNumber').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(policy).to.have.property('effectiveDate').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(policy).to.have.property('status', 'Active');",
+                  "    });",
+                  "    pm.test('First premium equals the spec-based monthly premium of 15.00', () => {",
+                  "        pm.expect(policy).to.have.property('firstPremium', 15);",
+                  "    });",
+                  "    if (typeof policy.policyNumber === 'string' && policy.policyNumber) {",
+                  "        pm.collectionVariables.set('convertedPolicy', policy.policyNumber);",
+                  "    }",
+                  "",
+                  "    if (pm.collectionVariables.has('quoteMonthly')) {",
+                  "        pm.test('First premium equals the monthly premium returned when the quote was created', () => {",
+                  "            pm.expect(policy).to.have.property('firstPremium', Number(pm.collectionVariables.get('quoteMonthly')));",
+                  "        });",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{convertKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteA1}}/convert"
+          }
+        },
+        {
+          "name": "Verify conversion added exactly one policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"convertedPolicy\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const payload = pm.response.json();",
+                  "    // Read either the observed policies envelope or a top-level array. Assert membership independently.",
+                  "    const records = Array.isArray(payload) ? payload : payload?.policies;",
+                  "    const numbers = Array.isArray(records) ? records.map(policy => policy?.policyNumber).sort() : undefined;",
+                  "    pm.test('Policy list exposes policy numbers', () => {",
+                  "        pm.expect(numbers).to.be.an('array');",
+                  "        pm.expect(numbers.every(number => typeof number === 'string' && number.length > 0)).to.be.true;",
+                  "    });",
+                  "",
+                  "            if (numbers) {",
+                  "                pm.collectionVariables.set('policiesAfter', JSON.stringify(numbers));",
+                  "                pm.test('Converted policy occurs exactly once in the list', () => {",
+                  "                    const policy = pm.collectionVariables.get('convertedPolicy');",
+                  "                    pm.expect(numbers.filter(number => number === policy)).to.have.lengthOf(1);",
+                  "                });",
+                  "                if (pm.collectionVariables.has('policiesBefore')) {",
+                  "                    pm.test('The complete policy list differs only by the new policy', () => {",
+                  "                        const before = JSON.parse(pm.collectionVariables.get('policiesBefore'));",
+                  "                        const policy = pm.collectionVariables.get('convertedPolicy');",
+                  "                        pm.expect(numbers).to.deep.equal([...before, policy].sort());",
+                  "                    });",
+                  "                }",
+                  "            }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Idempotency and Safe Retries",
+      "item": [
+        {
+          "name": "Same-key conversion retry returns the original policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"quoteA1\",\"convertedPolicy\",\"convertKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    pm.test('Retry returns the original policy number', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('policyNumber', pm.collectionVariables.get('convertedPolicy'));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{convertKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteA1}}/convert"
+          }
+        },
+        {
+          "name": "Verify the same-key retry created no second policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"policiesAfter\",\"convertedPolicy\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const payload = pm.response.json();",
+                  "    // Read either the observed policies envelope or a top-level array. Assert membership independently.",
+                  "    const records = Array.isArray(payload) ? payload : payload?.policies;",
+                  "    const numbers = Array.isArray(records) ? records.map(policy => policy?.policyNumber).sort() : undefined;",
+                  "    pm.test('Policy list exposes policy numbers', () => {",
+                  "        pm.expect(numbers).to.be.an('array');",
+                  "        pm.expect(numbers.every(number => typeof number === 'string' && number.length > 0)).to.be.true;",
+                  "    });",
+                  "",
+                  "            if (numbers) {",
+                  "                pm.test('The complete policy list is unchanged after retry', () => {",
+                  "                    const afterConversion = JSON.parse(pm.collectionVariables.get('policiesAfter'));",
+                  "                    pm.expect(numbers).to.deep.equal(afterConversion);",
+                  "                });",
+                  "            }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies"
+          }
+        },
+        {
+          "name": "Reject a different key used on the converted quote",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"quoteA1\",\"convertedPolicy\",\"differentKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "if (pm.response.code === 409) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{differentKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteA1}}/convert"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Policy Persistence",
+      "item": [
+        {
+          "name": "Read the converted policy by its generated policy number",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"convertedPolicy\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('The converted policy is readable and Active', () => {",
+                  "        pm.expect(pm.response.json()).to.include({",
+                  "            policyNumber: pm.collectionVariables.get('convertedPolicy'), status: 'Active'",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/{{convertedPolicy}}"
+          }
+        },
+        {
+          "name": "Verify the converted policy is in the Active list",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"convertedPolicy\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    const payload = pm.response.json();",
+                  "    // Read either the observed policies envelope or a top-level array. Assert membership independently.",
+                  "    const records = Array.isArray(payload) ? payload : payload?.policies;",
+                  "    const numbers = Array.isArray(records) ? records.map(policy => policy?.policyNumber).sort() : undefined;",
+                  "    pm.test('Policy list exposes policy numbers', () => {",
+                  "        pm.expect(numbers).to.be.an('array');",
+                  "        pm.expect(numbers.every(number => typeof number === 'string' && number.length > 0)).to.be.true;",
+                  "    });",
+                  "",
+                  "            if (numbers) {",
+                  "                pm.test('Active list includes the converted policy', () => {",
+                  "                    pm.expect(numbers).to.include(pm.collectionVariables.get('convertedPolicy'));",
+                  "                });",
+                  "            }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies?status=Active"
+          }
+        },
+        {
+          "name": "Convert a separate quote to create the cancellation fixture",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"quoteCancel\",\"cancelKey\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    const policy = pm.response.json();",
+                  "    pm.test('Conversion returns an active policy with its number and effective date', () => {",
+                  "        pm.expect(policy).to.have.property('policyNumber').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(policy).to.have.property('effectiveDate').that.is.a('string').and.is.not.empty;",
+                  "        pm.expect(policy).to.have.property('status', 'Active');",
+                  "    });",
+                  "    pm.test('First premium equals the spec-based monthly premium of 11.46', () => {",
+                  "        pm.expect(policy).to.have.property('firstPremium', 11.46);",
+                  "    });",
+                  "    if (typeof policy.policyNumber === 'string' && policy.policyNumber) {",
+                  "        pm.collectionVariables.set('cancelPolicy', policy.policyNumber);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{cancelKey}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/quotes/{{quoteCancel}}/convert"
+          }
+        },
+        {
+          "name": "Owning agent cancels the separate active policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"cancelPolicy\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cancellation returns a success status', () => {",
+                  "    pm.expect(pm.response.code).to.be.within(200, 299);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/{{cancelPolicy}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The specification does not prescribe a specific success status or body. The next GET checks the persisted state."
+          }
+        },
+        {
+          "name": "Read-back shows the cancellation was persisted",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\",\"cancelPolicy\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('The same policy is now Cancelled', () => {",
+                  "        pm.expect(pm.response.json()).to.include({",
+                  "            policyNumber: pm.collectionVariables.get('cancelPolicy'), status: 'Cancelled'",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/{{cancelPolicy}}"
+          }
+        },
+        {
+          "name": "Reject cancellation of the seeded Lapsed policy",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAna\"].filter(key => !pm.variables.get(key));",
+                  "if (missing.length > 0) {",
+                  "    console.warn('DAY04 SKIP ' + pm.info.requestName + ' (missing ' + missing.join(', ') + ')');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                  "if (pm.response.code === 409) {",
+                  "    pm.test('Error body contains a non-empty JSON error string', () => {",
+                  "        pm.expect(pm.response.json()).to.have.property('error').that.is.a('string').and.is.not.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAna}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/policies/CN-500102",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
