@@ -1,0 +1,15 @@
+# Day 1 CI scaffold. Copy to .github/workflows/ci.yml in your repo.
+# It only checks the repo layout for now. On Day 9 you add a job that runs your Playwright tests,
+# and from then on that job must be green before a PR is merged.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Required folders exist
+        run: for d in sandbox sql test-design regression communication playwright; do test -d "$d" || { echo "missing $d"; exit 1; }; done
